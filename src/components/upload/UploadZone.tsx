@@ -113,8 +113,7 @@ export function UploadZone() {
         Choose file
       </Button>
       <p className="text-xs text-muted-foreground/70 text-center max-w-xs">
-        Your data never leaves your device — everything is processed locally in
-        your browser.
+        Your data is processed on your local server and never stored or shared.
       </p>
     </label>
   );

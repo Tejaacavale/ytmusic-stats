@@ -10,15 +10,10 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { HourlyCount } from "@/lib/types";
+import { hourLabel } from "@/lib/utils";
 
 interface Props {
   data: HourlyCount[];
-}
-
-function hourLabel(h: number) {
-  if (h === 0) return "12am";
-  if (h === 12) return "12pm";
-  return h < 12 ? `${h}am` : `${h - 12}pm`;
 }
 
 export function HourlyHeatmap({ data }: Props) {
@@ -41,7 +36,6 @@ export function HourlyHeatmap({ data }: Props) {
         />
         <Bar
           dataKey="count"
-          radius={[3, 3, 0, 0]}
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           shape={(props: any) => {
             const { x, y, width, height, count } = props as {

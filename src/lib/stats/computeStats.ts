@@ -1,4 +1,4 @@
-import { format } from "date-fns";
+import { format, subDays } from "date-fns";
 import {
   ComputedStats,
   ParsedData,
@@ -7,13 +7,19 @@ import {
   MonthlyCount,
   YearlyCount,
   ChannelStat,
+  VideoStat,
+  WeekdayCount,
+  ArtistStat,
+  AlbumStat,
 } from "../types";
 
 export function computeStats(data: ParsedData): ComputedStats {
   const { watchHistory, musicLibrary, playlists, subscriptions } = data;
 
+  const now = new Date();
   const validEvents = watchHistory.filter(
-    (e) => e.watchedAt && !isNaN(e.watchedAt.getTime()) && e.watchedAt.getFullYear() > 2000
+    (e) => e.watchedAt && !isNaN(e.watchedAt.getTime()) &&
+           e.watchedAt.getFullYear() > 2000 && e.watchedAt <= now
   );
 
   validEvents.sort((a, b) => a.watchedAt.getTime() - b.watchedAt.getTime());
@@ -77,18 +83,65 @@ export function computeStats(data: ParsedData): ComputedStats {
     .sort((a, b) => b.count - a.count)
     .slice(0, 20);
 
+  // Top re-watched videos
+  const videoMap = new Map<string, { title: string; titleUrl?: string; channelName?: string; count: number }>();
+  for (const e of validEvents) {
+    const key = e.videoId ?? e.title;
+    const ex = videoMap.get(key) ?? { title: e.title, titleUrl: e.titleUrl, channelName: e.channelName, count: 0 };
+    videoMap.set(key, { ...ex, count: ex.count + 1 });
+  }
+  const topVideos: VideoStat[] = Array.from(videoMap.entries())
+    .map(([videoId, v]) => ({ videoId: v.title === videoId ? undefined : videoId, ...v }))
+    .filter((v) => v.count > 1)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 20);
+
+  // Weekday distribution (0=Sun … 6=Sat)
+  const weekdayMap = new Map<number, number>();
+  for (let d = 0; d < 7; d++) weekdayMap.set(d, 0);
+  for (const e of validEvents) {
+    const d = e.watchedAt.getDay();
+    weekdayMap.set(d, (weekdayMap.get(d) ?? 0) + 1);
+  }
+  const weekdayDistribution: WeekdayCount[] = Array.from(weekdayMap.entries())
+    .map(([weekday, count]) => ({ weekday, count }))
+    .sort((a, b) => a.weekday - b.weekday);
+
+  // Top artists from music library
+  const artistMap = new Map<string, number>();
+  for (const t of musicLibrary) {
+    if (!t.artist) continue;
+    artistMap.set(t.artist, (artistMap.get(t.artist) ?? 0) + 1);
+  }
+  const topArtists: ArtistStat[] = Array.from(artistMap.entries())
+    .map(([artist, count]) => ({ artist, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 20);
+
+  // Top albums from music library
+  const albumMap = new Map<string, { artist?: string; count: number }>();
+  for (const t of musicLibrary) {
+    if (!t.album) continue;
+    const ex = albumMap.get(t.album) ?? { artist: t.artist, count: 0 };
+    albumMap.set(t.album, { ...ex, count: ex.count + 1 });
+  }
+  const topAlbums: AlbumStat[] = Array.from(albumMap.entries())
+    .map(([album, { artist, count }]) => ({ album, artist, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 20);
+
   // Watch streaks
   const daySet = new Set(dailyCounts.map((d) => d.date));
   const sortedDays = Array.from(daySet).sort();
   let longestStreak = 0;
   let currentStreak = 0;
-  let streak = 1;
+  let streak = sortedDays.length > 0 ? 1 : 0;
 
   for (let i = 1; i < sortedDays.length; i++) {
     const prev = new Date(sortedDays[i - 1]);
     const curr = new Date(sortedDays[i]);
     const diff = (curr.getTime() - prev.getTime()) / (1000 * 60 * 60 * 24);
-    if (diff === 1) {
+    if (Math.round(diff) === 1) {
       streak++;
     } else {
       longestStreak = Math.max(longestStreak, streak);
@@ -97,16 +150,14 @@ export function computeStats(data: ParsedData): ComputedStats {
   }
   longestStreak = Math.max(longestStreak, streak);
 
-  // Current streak (from today backwards)
-  const today = format(new Date(), "yyyy-MM-dd");
+  // Current streak (from today backwards) — use subDays to avoid DST skew
   let cs = 0;
   let checkDate = new Date();
   while (true) {
     const key = format(checkDate, "yyyy-MM-dd");
-    if (key > today) { checkDate = new Date(checkDate.getTime() - 86400000); continue; }
     if (daySet.has(key)) {
       cs++;
-      checkDate = new Date(checkDate.getTime() - 86400000);
+      checkDate = subDays(checkDate, 1);
     } else {
       break;
     }
@@ -124,7 +175,11 @@ export function computeStats(data: ParsedData): ComputedStats {
     monthlyCounts,
     yearlyCounts,
     hourlyDistribution,
+    weekdayDistribution,
     topChannels,
+    topVideos,
+    topArtists,
+    topAlbums,
     firstWatched,
     lastWatched,
     watchStreaks: { longest: longestStreak, current: currentStreak },

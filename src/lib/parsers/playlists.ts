@@ -1,13 +1,6 @@
 import Papa from "papaparse";
 import { Playlist, PlaylistTrack } from "../types";
 
-interface PlaylistMetaRow {
-  "Playlist ID"?: string;
-  "Title"?: string;
-  "Description"?: string;
-  "Visibility"?: string;
-}
-
 interface PlaylistItemRow {
   "Video ID"?: string;
   "Playlist Video Creation Timestamp"?: string;

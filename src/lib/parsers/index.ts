@@ -13,10 +13,10 @@ export async function parseTakeoutZip(buffer: ArrayBuffer): Promise<ParsedData> 
   let subscriptions = parseSubscriptions("");
   const playlistFiles: { name: string; content: string }[] = [];
 
-  const tasks = Object.entries(zip.files).map(async ([path, file]) => {
+  const tasks = Object.entries(zip.files).map(async ([zipPath, file]) => {
     if (file.dir) return;
 
-    const lower = path.toLowerCase();
+    const lower = zipPath.toLowerCase();
 
     if (lower.includes("watch-history.html")) {
       const html = await file.async("string");
@@ -24,7 +24,8 @@ export async function parseTakeoutZip(buffer: ArrayBuffer): Promise<ParsedData> 
       return;
     }
 
-    if (lower.includes("music-library-songs.csv")) {
+    // File is "music library songs.csv" (spaces, not hyphens)
+    if (lower.includes("music library songs.csv")) {
       const csv = await file.async("string");
       musicLibrary = parseMusicLibrary(csv);
       return;
@@ -38,7 +39,7 @@ export async function parseTakeoutZip(buffer: ArrayBuffer): Promise<ParsedData> 
 
     if (lower.includes("/playlists/") && lower.endsWith(".csv")) {
       const csv = await file.async("string");
-      const name = path.split("/").pop() || path;
+      const name = zipPath.split("/").pop() || zipPath;
       playlistFiles.push({ name, content: csv });
       return;
     }

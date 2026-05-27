@@ -83,6 +83,30 @@ export interface MonthlyCount {
   count: number;
 }
 
+export interface VideoStat {
+  videoId?: string;
+  title: string;
+  titleUrl?: string;
+  channelName?: string;
+  count: number;
+}
+
+export interface WeekdayCount {
+  weekday: number; // 0=Sun … 6=Sat
+  count: number;
+}
+
+export interface ArtistStat {
+  artist: string;
+  count: number;
+}
+
+export interface AlbumStat {
+  album: string;
+  artist?: string;
+  count: number;
+}
+
 export interface ComputedStats {
   totalWatched: number;
   uniqueVideos: number;
@@ -95,8 +119,13 @@ export interface ComputedStats {
   monthlyCounts: MonthlyCount[];
   yearlyCounts: YearlyCount[];
   hourlyDistribution: HourlyCount[];
+  weekdayDistribution: WeekdayCount[];
 
   topChannels: ChannelStat[];
+  topVideos: VideoStat[];
+  topArtists: ArtistStat[];
+  topAlbums: AlbumStat[];
+
   firstWatched?: Date;
   lastWatched?: Date;
 
